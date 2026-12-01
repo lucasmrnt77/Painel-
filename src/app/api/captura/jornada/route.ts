@@ -20,6 +20,20 @@ const STATUS: Record<string, number> = {
   sem_lancamento_ativo: 409,
 };
 
+// Prova social (quantos jogam / completaram cada mundo): 60 s de cache por instância,
+// para não recalcular a cada acesso quando milhares de pessoas entram juntas.
+let social: { dados: unknown; em: number } | null = null;
+async function socialEmCache() {
+  if (social && Date.now() - social.em < 60_000) return social.dados;
+  const { data, error } = await db().rpc("jornada_social");
+  if (error) {
+    console.error("[captura/jornada] social", error.message);
+    return social?.dados ?? null;
+  }
+  social = { dados: data, em: Date.now() };
+  return data;
+}
+
 const txt = (v: unknown, max = 200) => (typeof v === "string" ? v.slice(0, max) : typeof v === "number" ? String(v) : "");
 
 export async function POST(req: Request) {
@@ -57,7 +71,8 @@ export async function POST(req: Request) {
     console.error("[captura/jornada] erro no banco", acao, error.message);
     return NextResponse.json({ ok: false, erro: "erro_interno" }, { status: 500 });
   }
-  const r = data as { ok: boolean; erro?: string };
+  const r = data as { ok: boolean; erro?: string; social?: unknown };
+  if (r.ok) r.social = await socialEmCache();
   // tente_de_novo / bloqueada / fechada voltam 200: são respostas normais do jogo
   const status = r.ok ? 200 : STATUS[r.erro ?? ""] ?? 200;
   return NextResponse.json(r, { status, headers: { "Cache-Control": "no-store" } });
