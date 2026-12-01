@@ -9,7 +9,7 @@ import { lerCorpo, CorpoGrandeDemais } from "@/lib/corpo";
  * Jornada das aulas (gamificação, dez/2026). Chamado só pelo servidor da página
  * do General (/jornada). A palavra-chave e a resposta certa ficam no banco.
  *
- * Corpo: { acao: "entrar" | "estado" | "perfil" | "etapa", telefono, aula?, etapa?, valor?, edad?, genero? }
+ * Corpo: { acao: "entrar" | "estado" | "perfil" | "etapa", telefono, nombre?, aula?, etapa?, valor?, edad?, genero? }
  */
 const STATUS: Record<string, number> = {
   telefone_invalido: 400,
@@ -53,7 +53,7 @@ export async function POST(req: Request) {
 
   const acao = txt(corpo.acao, 20);
   let chamada;
-  if (acao === "entrar") chamada = db().rpc("jornada_entrar", { p_telefone: telefone });
+  if (acao === "entrar") chamada = db().rpc("jornada_entrar", { p_telefone: telefone, p_nome: txt(corpo.nombre, 80) || null });
   else if (acao === "estado") chamada = db().rpc("jornada_estado", { p_telefone: telefone });
   else if (acao === "perfil")
     chamada = db().rpc("jornada_perfil", { p_telefone: telefone, p_faixa_etaria: txt(corpo.edad, 20), p_genero: txt(corpo.genero, 20) });
