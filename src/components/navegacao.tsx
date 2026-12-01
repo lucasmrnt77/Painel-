@@ -27,6 +27,7 @@ const MENU: Grupo[] = [
       { href: "/anuncios", rotulo: "Decisão por anúncio", icone: "tendencia" },
       { href: "/paginas", rotulo: "Páginas", icone: "camadas" },
       { href: "/recuperacao", rotulo: "Recuperação", icone: "chat" },
+      { href: "/jornada", rotulo: "Jornada (sorteo)", icone: "tendencia" },
     ],
   },
   {
