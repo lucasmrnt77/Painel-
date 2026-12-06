@@ -9,7 +9,8 @@ import { lerCorpo, CorpoGrandeDemais } from "@/lib/corpo";
  * Jornada das aulas (gamificação, dez/2026). Chamado só pelo servidor da página
  * do General (/jornada). A palavra-chave e a resposta certa ficam no banco.
  *
- * Corpo: { acao: "entrar" | "consultar" | "estado" | "perfil" | "etapa", telefono, nombre?, aula?, etapa?, valor?, edad?, genero? }
+ * Corpo: { acao: "entrar" | "consultar" | "estado" | "perfil" | "etapa" | "extra_estado" | "extra", telefono, nombre?, aula?, etapa?, valor?, edad?, genero?, slug? }
+ * "extra_estado" / "extra": chance extra fora das aulas (ex.: palavra-chave da véspera da Clase 1, página /chance-extra).
  */
 const STATUS: Record<string, number> = {
   telefone_invalido: 400,
@@ -17,6 +18,7 @@ const STATUS: Record<string, number> = {
   etapa_invalida: 400,
   opcao_invalida: 400,
   nao_entrou: 404,
+  extra_invalida: 400,
   sem_lancamento_ativo: 409,
 };
 
@@ -65,6 +67,9 @@ export async function POST(req: Request) {
       p_etapa: Number(corpo.etapa) || 0,
       p_valor: txt(corpo.valor, 200),
     });
+  else if (acao === "extra_estado") chamada = db().rpc("jornada_extra_estado", { p_telefone: telefone, p_slug: txt(corpo.slug, 40) });
+  else if (acao === "extra")
+    chamada = db().rpc("jornada_extra", { p_telefone: telefone, p_slug: txt(corpo.slug, 40), p_valor: txt(corpo.valor, 200) });
   else return NextResponse.json({ ok: false, erro: "acao_invalida" }, { status: 400 });
 
   const { data, error } = await chamada;
@@ -73,7 +78,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, erro: "erro_interno" }, { status: 500 });
   }
   const r = data as { ok: boolean; erro?: string; social?: unknown };
-  if (r.ok && acao !== "consultar") r.social = await socialEmCache();
+  if (r.ok && acao !== "consultar" && acao !== "extra_estado" && acao !== "extra") r.social = await socialEmCache();
   // tente_de_novo / bloqueada / fechada voltam 200: são respostas normais do jogo
   const status = r.ok ? 200 : STATUS[r.erro ?? ""] ?? 200;
   return NextResponse.json(r, { status, headers: { "Cache-Control": "no-store" } });
