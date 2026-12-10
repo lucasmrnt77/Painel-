@@ -197,7 +197,7 @@ AS $function$
         SELECT aula, count(*) AS n FROM (
           SELECT e.aula, e.telefone_chave FROM jornada_etapas e, l
            WHERE e.lancamento_id = l.id
-           GROUP BY e.aula, e.telefone_chave
+           GROUP BY e.aula, e.telefone_chave, l.id
           HAVING count(*) = (SELECT count(*) FROM jornada_aulas a, jsonb_object_keys(a.pontos_etapas)
                               WHERE a.lancamento_id = l.id AND a.aula = e.aula)) c
         GROUP BY aula) t), '{}'::jsonb),
