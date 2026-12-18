@@ -1,7 +1,7 @@
 import { contexto, param, type Busca as Sp } from "@/lib/contexto";
 import { db } from "@/lib/supabase";
 import { numero } from "@/lib/formato";
-import { Cartao, Chips, Kpi, Tabela, montarHref, td } from "@/components/ui";
+import { Cartao, Chips, Kpi, Tabela, mensagemErro, montarHref, td } from "@/components/ui";
 import { CabecalhoPagina, SemLancamento } from "@/components/cabecalho";
 import { tradutor } from "@/lib/i18n/servidor";
 import { ATIVO, MULTIPLO_SEM_LEAD, agrupar, alvoDe, decidir, faixaCusto, type Decisao, type LinhaAnuncio, type Premissa } from "@/lib/decisao-anuncios";
@@ -28,11 +28,12 @@ export default async function DecisaoAnuncios({ searchParams }: { searchParams: 
   const sp = await searchParams;
   const t = await tradutor();
   const { resumos, atual } = await contexto(sp, { semTestes: true });
-  if (!atual) return (<><CabecalhoPagina titulo={t("Decisão por anúncio")} resumos={resumos} atual={null} /><SemLancamento /></>);
+  if (!atual) return (<><CabecalhoPagina titulo={t("Anúncios")} resumos={resumos} atual={null} /><SemLancamento /></>);
 
   const funil = (FUNIS as readonly string[]).includes(param(sp, "funil") ?? "") ? param(sp, "funil")! : null;
   const pais = (PAISES as readonly string[]).includes(param(sp, "pais") ?? "") ? param(sp, "pais")! : null;
-  const status = param(sp, "status") === "todos" ? "todos" : "ativos";
+  // Sem ?status=: "Ativos" só enquanto há campanha rodando (3+ anúncios ativos); depois disso abre em "Todos".
+  const statusParam = param(sp, "status");
   const por = param(sp, "por") === "anuncio" ? "anuncio" : "criativo";
   const href = (extra: Record<string, string | undefined>) =>
     montarHref("/anuncios", { l: atual.slug, funil: funil ?? undefined, pais: pais ?? undefined, status, por, ...extra });
@@ -51,6 +52,8 @@ export default async function DecisaoAnuncios({ searchParams }: { searchParams: 
     investimento: Number(x.investimento ?? 0), visitas: Number(x.visitas ?? 0), primeiro_dia: String(x.primeiro_dia), ultimo_dia: String(x.ultimo_dia),
     leads: Number(x.leads ?? 0), qualificados: Number(x.qualificados ?? 0), no_grupo: Number(x.no_grupo ?? 0), qualificados_no_grupo: Number(x.qualificados_no_grupo ?? 0),
   }));
+  const status = statusParam === "todos" || statusParam === "ativos" ? statusParam
+    : agrupar(todas.filter((l) => l.investimento > 0), "anuncio").filter((g) => g.ativos > 0).length >= 3 ? "ativos" : "todos";
   const filtradas = todas.filter((l) => (!funil || l.funil === funil) && (!pais || l.pais === pais) && l.investimento > 0);
   const linhas = agrupar(filtradas, por)
     .filter((g) => status === "todos" || g.ativos > 0)
@@ -74,10 +77,10 @@ export default async function DecisaoAnuncios({ searchParams }: { searchParams: 
 
   return (
     <>
-      <CabecalhoPagina titulo={t("Decisão por anúncio")} resumos={resumos} atual={atual}
+      <CabecalhoPagina titulo={t("Anúncios")} resumos={resumos} atual={atual}
         subtitulo={t("Tudo o que cada anúncio já trouxe desde o primeiro dia, com a recomendação de escalar, manter ou pausar")} />
       {r.error ? (
-        <Cartao><p className="text-sm text-rose-600">{t("Aplique a migração {m} no Supabase.", { m: "060-decisao-anuncios.sql" })} ({r.error.message})</p></Cartao>
+        <Cartao><p className="text-sm text-rose-600">{mensagemErro(t, r.error.message, "060-decisao-anuncios.sql")}</p></Cartao>
       ) : (
         <>
           <Cartao>

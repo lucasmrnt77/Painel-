@@ -18,6 +18,8 @@ import { tradutor } from "@/lib/i18n/servidor";
 import { dadosOp } from "@/lib/op-futuros";
 import { custoNoGrupo } from "@/lib/metricas-paginas";
 import { CustoGrupo } from "@/components/custo-grupo";
+import { FunilLancamento } from "@/components/funil-lancamento";
+import { RESULTADOS } from "@/lib/resultados-lancamento";
 
 export default async function VisaoGeral({ searchParams }: PageProps<"/">) {
   const sp = await searchParams;
@@ -25,15 +27,15 @@ export default async function VisaoGeral({ searchParams }: PageProps<"/">) {
   const { resumos, atual } = await contexto(sp);
   const grupoMon = await grupoGratuito();
 
-  // A campanha do grupo gratuito (OP Futuros) também aparece no seletor da Visão geral.
-  // Sem ?l=, a Visão geral abre nela até o lançamento ativo ser ligado no botão "Ligar lançamento".
+  // A campanha do grupo gratuito (OP Futuros) também aparece no seletor da Visão geral,
+  // mas só abre quando escolhida (?l=grupo). Sem ?l=, abre no lançamento ativo/mais recente.
   const temGrupo = grupoConfigurado();
   const extras = temGrupo ? [{ slug: SLUG_CAMPANHA_GRUPO, nome: NOME_CAMPANHA_GRUPO, ativo: false }] : [];
   const pedido = param(sp, "l");
   const ativoLancamento = resumos.find((r) => r.ativo) ?? null;
   const ligada = await captacaoIniciada(ativoLancamento?.lancamento_id ?? null);
   const botao = ativoLancamento ? <BotaoCaptacao id={ativoLancamento.lancamento_id} nome={ativoLancamento.nome} ligada={ligada} /> : null;
-  const verGrupo = temGrupo && (pedido === SLUG_CAMPANHA_GRUPO || (!pedido && !ligada));
+  const verGrupo = temGrupo && pedido === SLUG_CAMPANHA_GRUPO;
 
   if (verGrupo) {
     const [dados, situacaoBruta, funis, links, ultimoLead, op] = await Promise.all([
@@ -59,13 +61,12 @@ export default async function VisaoGeral({ searchParams }: PageProps<"/">) {
   if (!atual) {
     return (<><CabecalhoPagina titulo={t("Visão geral")} resumos={resumos} atual={null} extras={extras} /><SemLancamento /></>);
   }
-  const [serie, horas, situacao, situacaoGrupo, paginas, funis, grupoGratuitoResumo, links, custo] = await Promise.all([
+  const [serie, horas, situacao, situacaoGrupo, paginas, grupoGratuitoResumo, links, custo] = await Promise.all([
     serieDiaria(atual.lancamento_id),
     serieHoraria(atual.lancamento_id, 24),
     situacaoMonitor(atual.lancamento_id),
     grupoMon ? situacaoMonitor(grupoMon.id) : Promise.resolve(null),
     resumoPaginas(atual.lancamento_id),
-    resumoFunis(),
     resumoGrupoGratuito(),
     resumoLinks(),
     custoNoGrupo(atual.lancamento_id),
@@ -73,11 +74,20 @@ export default async function VisaoGeral({ searchParams }: PageProps<"/">) {
   const maximo = Math.max(1, ...serie.map((s) => s.inscricoes));
   const pct = (n: number) => (atual.inscritos ? t("{p}% dos inscritos", { p: Math.round((100 * n) / atual.inscritos) }) : undefined);
   const lk = (status: string) => montarHref("/inscricoes", { l: atual.slug, status });
+  // Lançamento anterior com resultados informados, para o comparativo do funil
+  const anterior = resumos.find((r) => r.slug !== atual.slug && RESULTADOS[r.slug] && r.criado_em < atual.criado_em) ?? null;
+  // Só mostra monitores ligados (os desligados continuam em Alertas)
+  const monitores = [
+    situacao?.monitor_ativo ? <StatusMonitor key="l" nome={t("Monitor do lançamento")} s={situacao} /> : null,
+    situacaoGrupo?.monitor_ativo ? <StatusMonitor key="g" nome={t("Monitor do grupo gratuito")} s={situacaoGrupo} /> : null,
+  ].filter(Boolean);
 
   return (
     <>
       <AutoAtualizar segundos={60} />
       <CabecalhoPagina titulo={t("Visão geral")} resumos={resumos} atual={atual} extras={extras}>{atual.ativo ? botao : null}</CabecalhoPagina>
+
+      <FunilLancamento atual={atual} anterior={anterior} />
 
       <section className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Kpi rotulo={t("Inscritos (únicos)")} valor={numero(atual.inscritos)} detalhe={t("{n} envios do formulário", { n: numero(atual.envios_total) })} />
@@ -86,10 +96,7 @@ export default async function VisaoGeral({ searchParams }: PageProps<"/">) {
         <Kpi rotulo={t("Mediana até entrar")} valor={atual.mediana_minutos_ate_entrar != null ? `${Math.round(atual.mediana_minutos_ate_entrar)} min` : "—"} detalhe={t("da inscrição à entrada")} />
       </section>
 
-      <section className="grid gap-3 md:grid-cols-2">
-        <StatusMonitor nome={t("Monitor do lançamento")} s={situacao} />
-        <StatusMonitor nome={t("Monitor do grupo gratuito")} s={situacaoGrupo} />
-      </section>
+      {monitores.length > 0 && <section className="grid gap-3 md:grid-cols-2">{monitores}</section>}
 
       <Cartao titulo={t("Inscrições x entradas por hora (últimas 24h, horário UY)")}>
         <div className="mb-2 flex gap-4 text-xs text-zinc-500">
@@ -99,7 +106,7 @@ export default async function VisaoGeral({ searchParams }: PageProps<"/">) {
         <GraficoHoras serie={horas} />
       </Cartao>
 
-      <Captacao funis={funis} grupo={grupoGratuitoResumo} links={links} />
+      <Captacao funis={null} grupo={grupoGratuitoResumo} links={links} semRedirecionador />
 
       <section className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Kpi rotulo={t("Aguardando (< {n} min)", { n: atual.minutos_reenvio })} valor={numero(atual.aguardando)} />

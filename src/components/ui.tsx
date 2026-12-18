@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { COR_STATUS, ROTULO_STATUS } from "@/lib/formato";
 import { Tx } from "@/lib/i18n/cliente";
+import type { T } from "@/lib/i18n";
 
 export function Cartao({ titulo, children, acao, className = "" }: { titulo?: string; children: React.ReactNode; acao?: React.ReactNode; className?: string }) {
   return (
@@ -113,3 +114,10 @@ export function Tabela({ cabecalho, children, vazio }: { cabecalho: string[]; ch
 }
 
 export const td = "px-4 py-2 align-top";
+
+/** Texto de erro honesto: diferencia consulta lenta (tentar de novo) de migração faltando. */
+export function mensagemErro(t: T, erro: string, migracao: string): string {
+  if (/statement timeout|canceling statement|timed out/i.test(erro)) return t("A consulta demorou demais (o banco estava ocupado). Recarregue a página em alguns segundos.");
+  if (/does not exist|could not find|schema cache/i.test(erro)) return `${t("Aplique a migração {m} no Supabase.", { m: migracao })} (${erro})`;
+  return t("Erro ao carregar os dados: {e}", { e: erro });
+}

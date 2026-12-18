@@ -1,7 +1,7 @@
 import { contexto, param, type Busca as Sp } from "@/lib/contexto";
 import { db } from "@/lib/supabase";
 import { numero } from "@/lib/formato";
-import { Cartao, Chips, Kpi, Tabela, montarHref, td } from "@/components/ui";
+import { Cartao, Chips, Kpi, Tabela, mensagemErro, montarHref, td } from "@/components/ui";
 import { CabecalhoPagina, SemLancamento } from "@/components/cabecalho";
 import { GraficoRecuperacao } from "@/components/grafico-recuperacao";
 import { tradutor } from "@/lib/i18n/servidor";
@@ -75,7 +75,7 @@ export default async function Recuperacao({ searchParams }: { searchParams: Prom
     <>
       <CabecalhoPagina titulo={t("Recuperação")} resumos={resumos} atual={atual} subtitulo={t("Mensagens do fluxo de recuperação (Unnichat) e entradas no grupo depois do envio")} />
       {erro ? (
-        <Cartao><p className="text-sm text-rose-600">{t("Aplique a migração {m} no Supabase.", { m: "045-recuperacao.sql" })} ({erro})</p></Cartao>
+        <Cartao><p className="text-sm text-rose-600">{mensagemErro(t, erro, "045-recuperacao.sql")}</p></Cartao>
       ) : (
         <>
           <Cartao>

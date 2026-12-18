@@ -8,11 +8,12 @@ const cab = "flex items-center justify-between gap-3 border-b border-zinc-200 px
 const verTudo = "text-xs text-emerald-700 hover:underline dark:text-emerald-400";
 
 /** "Captação agora": redirecionador, grupo gratuito e links curtos, lado a lado. */
-export async function Captacao({ funis, grupo, links }: { funis: ResumoFunil[] | null; grupo: ResumoGrupoGratuito | null; links: ResumoLinks | null }) {
+export async function Captacao({ funis, grupo, links, semRedirecionador = false }: { funis: ResumoFunil[] | null; grupo: ResumoGrupoGratuito | null; links: ResumoLinks | null; semRedirecionador?: boolean }) {
   const t = await tradutor();
   const indisponivel = <p className="px-4 py-6 text-center text-sm text-zinc-500">{t("Sem dados agora.")}</p>;
   return (
-    <section className="grid gap-4 xl:grid-cols-3">
+    <section className={`grid gap-4 ${semRedirecionador ? "md:grid-cols-2" : "xl:grid-cols-3"}`}>
+      {!semRedirecionador && (
       <div className={cartao}>
         <header className={cab}>
           <h2 className="text-sm font-semibold">{t("Redirecionador de grupos")}</h2>
@@ -57,6 +58,7 @@ export async function Captacao({ funis, grupo, links }: { funis: ResumoFunil[] |
           </table>
         )}
       </div>
+      )}
 
       <div className={cartao}>
         <header className={cab}>

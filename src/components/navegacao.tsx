@@ -8,44 +8,46 @@ import { IDIOMAS } from "@/lib/i18n";
 import { trocarIdioma } from "@/lib/i18n/acoes";
 
 type Item = { href: string; rotulo: string; icone: keyof typeof ICONES; externo?: boolean };
-type Grupo = { titulo?: string; itens: Item[] };
+type Grupo = { titulo?: string; itens: Item[]; recolhido?: boolean };
 
+// Uso diário em cima; configuração e o que está parado ficam recolhidos (abrem sozinhos se a página atual estiver dentro).
 const MENU: Grupo[] = [
   {
     itens: [
       { href: "/", rotulo: "Visão geral", icone: "inicio" },
       { href: "/alertas", rotulo: "Alertas", icone: "sino" },
-      { href: "/meta", rotulo: "Saúde na Meta", icone: "pulso" },
     ],
   },
   {
     titulo: "Lançamento",
     itens: [
       { href: "/inscritos", rotulo: "Inscritos", icone: "pessoas" },
-      { href: "/inscricoes", rotulo: "Inscritos x grupo", icone: "pessoas" },
       { href: "/analise", rotulo: "Análise", icone: "grafico" },
-      { href: "/anuncios", rotulo: "Decisão por anúncio", icone: "tendencia" },
-      { href: "/paginas", rotulo: "Páginas", icone: "camadas" },
+      { href: "/anuncios", rotulo: "Anúncios", icone: "tendencia" },
       { href: "/recuperacao", rotulo: "Recuperação", icone: "chat" },
-      { href: "/jornada", rotulo: "Jornada (sorteo)", icone: "tendencia" },
     ],
   },
   {
-    titulo: "Captação",
+    titulo: "Configuração",
+    recolhido: true,
     itens: [
-      { href: "/grupo", rotulo: "Grupo gratuito", icone: "chat" },
-      { href: "/redirecionador", rotulo: "Redirecionador", icone: "setas" },
+      { href: "/paginas", rotulo: "Páginas", icone: "camadas" },
       { href: "/links", rotulo: "Links", icone: "link" },
-    ],
-  },
-  {
-    titulo: "Dados",
-    itens: [
-      { href: "/base-leads", rotulo: "Base de leads", icone: "pessoas" },
-      { href: "/base-leads/tpp", rotulo: "TPP → Expert Trader", icone: "tendencia" },
+      { href: "/linhas", rotulo: "Linhas telefônicas", icone: "chat" },
       { href: "/eventos", rotulo: "Sendflow e importação", icone: "camadas" },
       { href: "/lancamentos", rotulo: "Lançamentos", icone: "calendario" },
-      { href: "/linhas", rotulo: "Linhas telefônicas", icone: "chat" },
+      { href: "/base-leads", rotulo: "Base de leads", icone: "pessoas" },
+      { href: "/base-leads/tpp", rotulo: "TPP → Expert Trader", icone: "tendencia" },
+      { href: "/meta", rotulo: "Saúde na Meta", icone: "pulso" },
+    ],
+  },
+  {
+    titulo: "Arquivo",
+    recolhido: true,
+    itens: [
+      { href: "/jornada", rotulo: "Jornada (sorteo)", icone: "tendencia" },
+      { href: "/grupo", rotulo: "Grupo gratuito", icone: "chat" },
+      { href: "/redirecionador", rotulo: "Redirecionador", icone: "setas" },
     ],
   },
   {
@@ -56,6 +58,9 @@ const MENU: Grupo[] = [
     ],
   },
 ];
+
+// "Inscritos x grupo" virou aba dentro de Inscritos: continua marcando Inscritos no menu.
+const ALIAS: Record<string, string> = { "/inscricoes": "/inscritos" };
 
 /* Ícones de traço simples (24×24), herdam a cor do texto */
 const ICONES = {
@@ -130,12 +135,15 @@ function ListaMenu({ aoNavegar, avisos = {} }: { aoNavegar?: () => void; avisos?
   const l = useSearchParams().get("l");
   return (
     <nav className="space-y-5" aria-label={t("Menu do painel")}>
-      {MENU.map((g, i) => (
-        <div key={i}>
-          {g.titulo && <div className="mb-1.5 px-3 text-[11px] font-medium uppercase tracking-wider text-zinc-500">{t(g.titulo)}</div>}
+      {MENU.map((g, i) => {
+        const estaAtiva = (href: string) => {
+          const c = Object.entries(ALIAS).find(([de]) => caminho.startsWith(de))?.[1] ?? caminho;
+          return href === "/" || href === "/base-leads" ? c === href : c.startsWith(href);
+        };
+        const lista = (
           <ul className="space-y-0.5">
             {g.itens.map((it) => {
-              const ativa = it.href === "/" || it.href === "/base-leads" ? caminho === it.href : caminho.startsWith(it.href);
+              const ativa = estaAtiva(it.href);
               const classe = `group flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition ${
                 ativa
                   ? "bg-emerald-500/10 font-medium text-emerald-400 ring-1 ring-inset ring-emerald-500/25"
@@ -167,8 +175,29 @@ function ListaMenu({ aoNavegar, avisos = {} }: { aoNavegar?: () => void; avisos?
               );
             })}
           </ul>
-        </div>
-      ))}
+        );
+        const titulo = g.titulo && <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-500">{t(g.titulo)}</span>;
+        if (g.recolhido) {
+          const aberto = g.itens.some((it) => estaAtiva(it.href));
+          const nAvisos = g.itens.reduce((a, it) => a + (avisos[it.href] ?? 0), 0);
+          return (
+            <details key={i} open={aberto} className="group/sec">
+              <summary className="mb-1.5 flex cursor-pointer list-none items-center gap-1.5 px-3 hover:text-zinc-300 [&::-webkit-details-marker]:hidden">
+                <span className="text-[10px] text-zinc-600 transition group-open/sec:rotate-90">▶</span>
+                {titulo}
+                {nAvisos > 0 && <span className="ml-auto h-2 w-2 rounded-full bg-rose-500" aria-label={t("{n} problema(s)", { n: nAvisos })} />}
+              </summary>
+              {lista}
+            </details>
+          );
+        }
+        return (
+          <div key={i}>
+            {titulo && <div className="mb-1.5 px-3">{titulo}</div>}
+            {lista}
+          </div>
+        );
+      })}
     </nav>
   );
 }

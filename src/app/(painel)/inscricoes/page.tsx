@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { contexto, param } from "@/lib/contexto";
 import { listarLeads, listarMembros, POR_PAGINA } from "@/lib/dados";
 import { dataHora, faixaBonita, generoBonito, investimentoBonito, linkWhatsapp, numero, paginaBonita, telefoneBonito } from "@/lib/formato";
@@ -52,7 +53,12 @@ export default async function InscritosXGrupo({ searchParams }: PageProps<"/insc
 
   return (
     <>
-      <CabecalhoPagina titulo={t("Inscritos x grupo")} resumos={resumos} atual={atual} extras={extras} />
+      <CabecalhoPagina titulo={t("Inscritos")} resumos={resumos} atual={atual} extras={extras}>
+      <nav className="flex rounded-lg border border-zinc-700 p-0.5 text-xs" aria-label={t("Visões de inscritos")}>
+        <Link href={montarHref("/inscritos", { l: atual.slug })} className={`rounded-md px-2.5 py-1 ${"text-zinc-400 hover:text-zinc-100"}`}>{t("Por página")}</Link>
+        <Link href={montarHref("/inscricoes", { l: atual.slug })} className={`rounded-md px-2.5 py-1 ${"bg-emerald-500/15 text-emerald-400"}`}>{t("Entrada no grupo")}</Link>
+      </nav>
+      </CabecalhoPagina>
 
       <section className="grid grid-cols-2 gap-3 md:grid-cols-5">
         <Kpi rotulo={t("Inscritos (únicos)")} valor={numero(atual.inscritos)} detalhe={t("{n} envios do formulário", { n: numero(atual.envios_total) })} />

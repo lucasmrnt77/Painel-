@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { contexto, param, type Busca as Sp } from "@/lib/contexto";
 import { POR_PAGINA } from "@/lib/dados";
 import { dataHora, faixaBonita, generoBonito, investimentoBonito, linkWhatsapp, numero } from "@/lib/formato";
@@ -49,7 +50,12 @@ export default async function Inscritos({ searchParams }: { searchParams: Promis
 
   return (
     <>
-      <CabecalhoPagina titulo={t("Inscritos")} resumos={resumos} atual={atual} subtitulo={temPeriodo(periodo) ? rotuloPeriodo(periodo, t) : t("Lançamento inteiro")} />
+      <CabecalhoPagina titulo={t("Inscritos")} resumos={resumos} atual={atual} subtitulo={temPeriodo(periodo) ? rotuloPeriodo(periodo, t) : t("Lançamento inteiro")}>
+      <nav className="flex rounded-lg border border-zinc-700 p-0.5 text-xs" aria-label={t("Visões de inscritos")}>
+        <Link href={montarHref("/inscritos", { l: atual.slug })} className={`rounded-md px-2.5 py-1 ${"bg-emerald-500/15 text-emerald-400"}`}>{t("Por página")}</Link>
+        <Link href={montarHref("/inscricoes", { l: atual.slug })} className={`rounded-md px-2.5 py-1 ${"text-zinc-400 hover:text-zinc-100"}`}>{t("Entrada no grupo")}</Link>
+      </nav>
+      </CabecalhoPagina>
 
       <Cartao>
         <div className="space-y-3">

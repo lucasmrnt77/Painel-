@@ -2,6 +2,28 @@ import type { Dic, Padroes } from "./tipos";
 
 /** Menu, layout, componentes base (ui, cabeçalho), login e rótulos de lib/formato.ts. */
 export const ES_COMUM: Dic = {
+  // fase 1 (dez/2026): menu enxuto, funil, análise
+  "Anúncios": "Anuncios",
+  "Configuração": "Configuración",
+  "Arquivo": "Archivo",
+  "Entrada no grupo": "Entrada al grupo",
+  "Visões de inscritos": "Vistas de inscritos",
+  "Funil do lançamento": "Embudo del lanzamiento",
+  "comparado com {n}": "comparado con {n}",
+  "Leads": "Leads",
+  "Entraram no grupo": "Entraron al grupo",
+  "Assistiram à Clase 1": "Asistieron a la Clase 1",
+  "Compradores": "Compradores",
+  "Faturação líquida": "Facturación neta",
+  "{p} da etapa anterior": "{p} de la etapa anterior",
+  "{v} por lead": "{v} por lead",
+  "Clase 1, compradores e faturação são informados à mão (atualizado em {d}). Em vermelho: a etapa que mais caiu em relação ao lançamento anterior.": "Clase 1, compradores y facturación se cargan a mano (actualizado el {d}). En rojo: la etapa que más cayó respecto al lanzamiento anterior.",
+  "Clase 1, compradores e faturação ainda não informados para este lançamento.": "Clase 1, compradores y facturación todavía no cargados para este lanzamiento.",
+  "Filtros": "Filtros",
+  "{n} ativo(s)": "{n} activo(s)",
+  "Mais dimensões": "Más dimensiones",
+  "A consulta demorou demais (o banco estava ocupado). Recarregue a página em alguns segundos.": "La consulta tardó demasiado (la base estaba ocupada). Recargá la página en unos segundos.",
+  "Erro ao carregar os dados: {e}": "Error al cargar los datos: {e}",
   // menu
   "Visão geral": "Visión general",
   "Alertas": "Alertas",

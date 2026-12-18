@@ -11,6 +11,9 @@ import { AnaliseOp } from "@/components/analise-op";
 import { SLUG_OP } from "@/lib/op-futuros";
 import { grupoConfigurado } from "@/lib/grupo";
 
+// Dimensões que respondem às decisões do dia a dia; as demais ficam em "Mais dimensões".
+const PRINCIPAIS = ["pagina_captura", "variante", "anuncio", "pais", "faixa_etaria", "experiencia"];
+
 const ROTULO_FILTRO: Record<string, string> = {
   pagina_captura: "Página de captura", perfil: "Perfil real", faixa_etaria_norm: "Faixa etária", genero_norm: "Gênero",
   pais: "País", canal: "Canal", experiencia: "Experiência", landing: "Landing",
@@ -56,6 +59,11 @@ export default async function Analise({ searchParams }: PageProps<"/analise">) {
   const href = (extra: Record<string, string | undefined>) => montarHref("/analise", { ...estado, ...extra });
   const campo = "rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-950";
   const temFiltro = Object.keys(filtros).length > 0;
+  const botaoDim = (k: string) => (
+    <Link key={k} href={href({ por: k })} className={`rounded-full border px-3 py-1 text-xs font-medium ${k === por ? "border-emerald-600 bg-emerald-600 text-white" : "border-zinc-300 text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"}`}>
+      {t(DIMENSOES[k].rotulo)}
+    </Link>
+  );
 
   return (
     <>
@@ -73,8 +81,13 @@ export default async function Analise({ searchParams }: PageProps<"/analise">) {
         </div>
       </div>
 
-      <Cartao>
-        <form action="/analise" className="flex flex-wrap items-end gap-2">
+      <details open={temFiltro} className="group rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
+        <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-sm font-medium [&::-webkit-details-marker]:hidden">
+          <span className="text-[10px] text-zinc-500 transition group-open:rotate-90">▶</span>
+          {t("Filtros")}
+          {temFiltro && <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-xs text-emerald-400">{t("{n} ativo(s)", { n: Object.keys(filtros).length })}</span>}
+        </summary>
+        <form action="/analise" className="flex flex-wrap items-end gap-2 border-t border-zinc-200 p-4 dark:border-zinc-800">
           <input type="hidden" name="l" value={estado.l ?? ""} />
           <input type="hidden" name="por" value={por} />
           {FILTROS.map((k) => (
@@ -91,7 +104,7 @@ export default async function Analise({ searchParams }: PageProps<"/analise">) {
           <button className="rounded-lg bg-zinc-900 px-3 py-1.5 text-sm font-medium text-white dark:bg-zinc-100 dark:text-zinc-900">{t("Filtrar")}</button>
           {temFiltro && <Link href={montarHref("/analise", { l: estado.l, por })} className="px-2 py-1.5 text-sm text-zinc-500 hover:underline">{t("limpar")}</Link>}
         </form>
-      </Cartao>
+      </details>
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Kpi rotulo={t("Leads (pessoas únicas)")} valor={numero(resumo.total)} detalhe={temFiltro ? t("de {n} no total", { n: numero(resumo.totalBase) }) : undefined} />
@@ -101,12 +114,16 @@ export default async function Analise({ searchParams }: PageProps<"/analise">) {
       </div>
 
       <Cartao>
-        <div className="mb-3 flex flex-wrap gap-2">
-          {Object.entries(DIMENSOES).map(([k, d]) => (
-            <Link key={k} href={href({ por: k })} className={`rounded-full border px-3 py-1 text-xs font-medium ${k === por ? "border-emerald-600 bg-emerald-600 text-white" : "border-zinc-300 text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"}`}>
-              {t(d.rotulo)}
-            </Link>
-          ))}
+        <div className="mb-3 flex flex-wrap items-start gap-2">
+          {[...PRINCIPAIS, ...(PRINCIPAIS.includes(por) ? [] : [por])].map((k) => botaoDim(k))}
+          <details className="group/mais w-full sm:w-auto">
+            <summary className="inline-flex cursor-pointer list-none rounded-full border border-dashed border-zinc-600 px-3 py-1 text-xs font-medium text-zinc-400 hover:text-zinc-100 [&::-webkit-details-marker]:hidden">
+              {t("Mais dimensões")} <span className="ml-1 transition group-open/mais:rotate-180">▾</span>
+            </summary>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {Object.keys(DIMENSOES).filter((k) => !PRINCIPAIS.includes(k) && k !== por).map((k) => botaoDim(k))}
+            </div>
+          </details>
         </div>
         <div className="-mx-4 overflow-x-auto">
           <table className="w-full min-w-[640px] text-left text-sm">
