@@ -15,6 +15,7 @@ const MENU: Grupo[] = [
   {
     itens: [
       { href: "/", rotulo: "Visão geral", icone: "inicio" },
+      { href: "/base-leads/inteligencia", rotulo: "Inteligência", icone: "grafico" },
       { href: "/alertas", rotulo: "Alertas", icone: "sino" },
     ],
   },

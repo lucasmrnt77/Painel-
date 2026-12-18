@@ -5,6 +5,9 @@ export const ES_COMUM: Dic = {
   // fase 1 (dez/2026): menu enxuto, funil, análise
   "Anúncios": "Anuncios",
   "Configuração": "Configuración",
+  "Inteligência": "Inteligencia",
+  "Oportunidades de melhoria": "Oportunidades de mejora",
+  "Lançamento a lançamento": "Lanzamiento a lanzamiento",
   "Arquivo": "Archivo",
   "Entrada no grupo": "Entrada al grupo",
   "Visões de inscritos": "Vistas de inscritos",
