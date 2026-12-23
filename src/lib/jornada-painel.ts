@@ -34,7 +34,8 @@ export function filtrarJornada<T extends { gte: any; eq: any; or: any; ilike: an
   if (f.inscrito) q = q.eq("inscrito", f.inscrito === "sim");
   const texto = (f.q ?? "").trim();
   const digitos = texto.replace(/\D/g, "");
-  if (digitos.length >= 4) q = q.ilike("telefone", `%${digitos}%`);
+  // Só número = telefone; com letra = nome (23/12/2026: "maria2024" não vira busca de telefone).
+  if (!/\p{L}/u.test(texto) && digitos.length >= 4) q = q.ilike("telefone", `%${digitos}%`);
   else if (texto) q = q.ilike("nome", `%${texto.replace(/[%_,()]/g, " ").trim()}%`);
   return q;
 }

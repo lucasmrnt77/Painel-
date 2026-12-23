@@ -1,9 +1,10 @@
 import "server-only";
 import { db } from "./supabase";
-import { limparBusca, POR_PAGINA } from "./dados";
+import { filtroBuscaContato, POR_PAGINA } from "./dados";
 import { contagensTeste, desempenhoAnuncios, metricasPaginas } from "./metricas-paginas";
 import { juntarEnvios, limitesUtc, montarResumo, PAISES_INSCRITOS, type Envio, type Extra, type LinhaResumo } from "./inscritos";
 import type { Periodo } from "./periodo";
+import { emCache } from "./cache";
 
 export type Inscrito = {
   inscricao_id: number;
@@ -47,8 +48,8 @@ export async function listarInscritos(lancamentoId: number, f: FiltroInscritos) 
   const { desde, antes } = limitesUtc(f.periodo);
   if (desde) c = c.gte("inscrito_em", desde);
   if (antes) c = c.lt("inscrito_em", antes);
-  const q = limparBusca(f.q);
-  if (q) c = c.or(`nome.ilike.*${q}*,email.ilike.*${q}*,telefone.ilike.*${q.replace(/\D/g, "") || q}*`);
+  const busca = filtroBuscaContato(f.q);
+  if (busca) c = c.or(busca);
   const { data, error, count } = await c;
   if (error) throw new Error(`[inscritos] ${error.message}`);
   const linhas = (data ?? []) as unknown as Omit<Inscrito, "extra">[];
@@ -71,7 +72,7 @@ export async function listarInscritos(lancamentoId: number, f: FiltroInscritos) 
 }
 
 /** Quantas inscrições por página (para os botões de filtro). */
-export async function contarPorSite(lancamentoId: number, sites: string[], periodo: Periodo) {
+async function contarPorSiteAoVivo(lancamentoId: number, sites: string[], periodo: Periodo) {
   const { desde, antes } = limitesUtc(periodo);
   const contar = async (site?: string) => {
     let c = db().from("v_leads").select("inscricao_id", { count: "exact", head: true }).eq("lancamento_id", lancamentoId);
@@ -89,7 +90,7 @@ export async function contarPorSite(lancamentoId: number, sites: string[], perio
  * Resumo por página × variação no período: visitas, inscrições, cliques no grupo e calificados,
  * e os cliques da Meta por página (anúncios do lançamento).
  */
-export async function resumoPaginas(lancamentoId: number, periodo: Periodo, site?: string): Promise<{ linhas: LinhaResumo[]; cliquesMeta: Record<string, number> | null }> {
+async function resumoPaginasAoVivo(lancamentoId: number, periodo: Periodo, site?: string): Promise<{ linhas: LinhaResumo[]; cliquesMeta: Record<string, number> | null }> {
   const [m, teste, anuncios] = await Promise.all([
     metricasPaginas(lancamentoId, periodo),
     contagensTeste(lancamentoId, periodo),
@@ -110,3 +111,7 @@ export async function resumoPaginas(lancamentoId: number, periodo: Periodo, site
   }
   return { linhas, cliquesMeta };
 }
+
+// Leituras pesadas com cache curto (ver lib/cache.ts).
+export const contarPorSite = emCache("inscritos-dados.contarPorSite", contarPorSiteAoVivo, 60);
+export const resumoPaginas = emCache("inscritos-dados.resumoPaginas", resumoPaginasAoVivo, 60);

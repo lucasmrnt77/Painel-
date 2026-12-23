@@ -1,5 +1,6 @@
 import "server-only";
 import { db } from "./supabase";
+import { emCache } from "./cache";
 
 export type Edicao = {
   id: number; codigo: string; nome: string; inicio: string; lancamento_id: number | null;
@@ -48,33 +49,33 @@ const ORDEM: Record<string, number> = { "1": 1, "2": 2, "3": 3, "+3": 4 };
 const ordenar = <T extends { participacao?: string; lancamentos?: string }>(xs: T[]) =>
   [...xs].sort((a, b) => (ORDEM[a.participacao ?? a.lancamentos ?? ""] ?? 9) - (ORDEM[b.participacao ?? b.lancamentos ?? ""] ?? 9));
 
-export async function edicoes(): Promise<Edicao[]> {
+async function edicoesAoVivo(): Promise<Edicao[]> {
   const { data, error } = await db().from("bd_edicoes").select("*").order("inicio");
   if (error) throw new Error(error.message);
   return (data ?? []) as Edicao[];
 }
 
-export async function conversaoPorParticipacao(): Promise<LinhaConversao[]> {
+async function conversaoPorParticipacaoAoVivo(): Promise<LinhaConversao[]> {
   const { data, error } = await db().from("v_bd_conversao_participacao").select("*");
   if (error) throw new Error(error.message);
   return ordenar((data ?? []) as LinhaConversao[]);
 }
 
-export async function conversaoPorEdicao(): Promise<LinhaConversaoEdicao[]> {
+async function conversaoPorEdicaoAoVivo(): Promise<LinhaConversaoEdicao[]> {
   const { data, error } = await db().from("v_bd_conversao_edicao").select("*").order("inicio");
   if (error) throw new Error(error.message);
   const xs = (data ?? []) as LinhaConversaoEdicao[];
   return xs.sort((a, b) => a.inicio.localeCompare(b.inicio) || (ORDEM[a.participacao] ?? 9) - (ORDEM[b.participacao] ?? 9));
 }
 
-export async function conversaoPorTotal(): Promise<LinhaTotal[]> {
+async function conversaoPorTotalAoVivo(): Promise<LinhaTotal[]> {
   const { data, error } = await db().from("v_bd_conversao_total").select("*");
   if (error) throw new Error(error.message);
   return ordenar((data ?? []) as LinhaTotal[]);
 }
 
 /** Pessoas que estiveram em mais de 1 lançamento, agrupadas pela combinação de lançamentos. */
-export async function combinacoes(): Promise<Combinacao[]> {
+async function combinacoesAoVivo(): Promise<Combinacao[]> {
   const { data, error } = await db().from("v_bd_combinacoes").select("*")
     .order("pessoas", { ascending: false }).limit(200);
   if (error) throw new Error(error.message);
@@ -82,19 +83,19 @@ export async function combinacoes(): Promise<Combinacao[]> {
 }
 
 /** Em cada lançamento: quantas pessoas também estiveram em outro. */
-export async function repeticaoPorEdicao(): Promise<RepeticaoEdicao[]> {
+async function repeticaoPorEdicaoAoVivo(): Promise<RepeticaoEdicao[]> {
   const { data, error } = await db().from("v_bd_repeticao_edicao").select("*").order("inicio");
   if (error) throw new Error(error.message);
   return (data ?? []) as RepeticaoEdicao[];
 }
 
-export async function contagensPorEdicao(): Promise<ContagemEdicao[]> {
+async function contagensPorEdicaoAoVivo(): Promise<ContagemEdicao[]> {
   const { data, error } = await db().rpc("bd_contagens");
   if (error) throw new Error(error.message);
   return (data ?? []) as ContagemEdicao[];
 }
 
-export async function fontesPorEdicao(): Promise<FonteEdicao[]> {
+async function fontesPorEdicaoAoVivo(): Promise<FonteEdicao[]> {
   const { data, error } = await db().from("v_bd_fontes").select("*").order("fonte");
   if (error) throw new Error(error.message);
   return (data ?? []) as FonteEdicao[];
@@ -171,7 +172,7 @@ export async function telefonesResgatados(): Promise<Corrigido[]> {
 
 export type ResumoProblema = { lista: "revisar" | "invalido"; motivo: string | null; numeros: number; compradores: number };
 
-export async function resumoProblemas(): Promise<ResumoProblema[]> {
+async function resumoProblemasAoVivo(): Promise<ResumoProblema[]> {
   const { data, error } = await db().from("v_bd_problemas_resumo").select("*").order("numeros", { ascending: false });
   if (error) throw new Error(error.message);
   return (data ?? []) as ResumoProblema[];
@@ -225,3 +226,14 @@ export async function jornada() {
     pessoas: (pessoas.data ?? []) as JornadaPessoa[],
   };
 }
+
+// Leituras pesadas com cache curto (ver lib/cache.ts).
+export const edicoes = emCache("base-leads.edicoes", edicoesAoVivo, 120);
+export const conversaoPorParticipacao = emCache("base-leads.conversaoPorParticipacao", conversaoPorParticipacaoAoVivo, 120);
+export const conversaoPorEdicao = emCache("base-leads.conversaoPorEdicao", conversaoPorEdicaoAoVivo, 120);
+export const conversaoPorTotal = emCache("base-leads.conversaoPorTotal", conversaoPorTotalAoVivo, 120);
+export const combinacoes = emCache("base-leads.combinacoes", combinacoesAoVivo, 120);
+export const repeticaoPorEdicao = emCache("base-leads.repeticaoPorEdicao", repeticaoPorEdicaoAoVivo, 120);
+export const contagensPorEdicao = emCache("base-leads.contagensPorEdicao", contagensPorEdicaoAoVivo, 120);
+export const fontesPorEdicao = emCache("base-leads.fontesPorEdicao", fontesPorEdicaoAoVivo, 120);
+export const resumoProblemas = emCache("base-leads.resumoProblemas", resumoProblemasAoVivo, 120);

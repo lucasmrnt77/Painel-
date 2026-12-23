@@ -95,10 +95,12 @@ export function queryListaGrupo(f: FiltrosGrupo, colunas: string) {
     q.append(COLUNA[d.chave], v === SEM_VALOR[d.chave] ? "is.null" : `eq.${v}`);
   }
   if (f.q) {
+    // Texto/e-mail OU telefone, nunca os dois (23/12/2026): os dígitos de um e-mail
+    // ("...93@...") não podem virar busca de telefone.
+    const temLetra = /[\p{L}@]/u.test(f.q);
     const digitos = f.q.replace(/\D/g, "");
-    const partes = [`email.ilike.*${f.q}*`];
-    if (digitos.length >= 3) partes.push(`telefono.like.*${digitos}*`);
-    q.set("or", `(${partes.join(",")})`);
+    const partes = temLetra ? [`email.ilike.*${f.q.trim()}*`] : digitos ? [`telefono.like.*${digitos}*`] : [];
+    if (partes.length) q.set("or", `(${partes.join(",")})`);
   }
   return q;
 }

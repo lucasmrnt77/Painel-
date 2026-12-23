@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { dadosOp, SLUG_OP, type LeadOp } from "@/lib/op-futuros";
-import { limparBusca, POR_PAGINA, type Resumo } from "@/lib/dados";
+import { limparBusca, POR_PAGINA, tipoBusca, type Resumo } from "@/lib/dados";
 import { dataHora, linkWhatsapp, numero, telefoneBonito } from "@/lib/formato";
 import { telefoneComDdi } from "@/lib/grupo-filtros";
 import { Busca, Cartao, Chips, Kpi, Paginacao, Selo, Tabela, montarHref, td } from "@/components/ui";
@@ -32,11 +32,13 @@ export async function InscritosOp({ sp, resumos, extras }: { sp: BuscaSp; resumo
   const mq = um(sp, "mq");
   const mp = um(sp, "mp");
 
-  const busca = limparBusca(q).toLowerCase();
-  const buscaDig = busca.replace(/\D/g, "");
+  // Texto/e-mail OU telefone, nunca os dois (ver tipoBusca em lib/dados.ts).
+  const busca = tipoBusca(q);
   const filtrarLead = (l: LeadOp) =>
     (!status || l.status === status) &&
-    (!busca || (l.email ?? "").toLowerCase().includes(busca) || (buscaDig !== "" && l.telefone.includes(buscaDig)));
+    (!busca || (busca.tipo === "telefone"
+      ? l.telefone.includes(busca.valor)
+      : (l.email ?? "").toLowerCase().includes(busca.valor.toLowerCase())));
   const leads = paginar(op.leads.filter(filtrarLead), Number(p ?? 1));
 
   const mBusca = limparBusca(mq).replace(/\D/g, "");

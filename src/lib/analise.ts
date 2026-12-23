@@ -1,5 +1,6 @@
 import "server-only";
 import { db } from "./supabase";
+import { emCache } from "./cache";
 
 /** Dimensões da aba Análise (a agregação acontece no banco: public.analise_resumo). */
 export const DIMENSOES: Record<string, { rotulo: string; ordenarPorChave?: boolean }> = {
@@ -43,7 +44,7 @@ export type ResumoAnalise = {
 
 const ORDEM_FAIXA = ["até 24", "25–34", "35–44", "45–54", "55–64", "65+"];
 
-export async function carregarAnalise(lancamentoId: number | null, dimensao: string, filtros: Filtros): Promise<ResumoAnalise> {
+async function carregarAnaliseAoVivo(lancamentoId: number | null, dimensao: string, filtros: Filtros): Promise<ResumoAnalise> {
   const { data, error } = await db().rpc("analise_resumo", {
     p_lancamento_id: lancamentoId,
     p_dimensao: dimensao,
@@ -73,3 +74,6 @@ export async function carregarAnalise(lancamentoId: number | null, dimensao: str
   }
   return { totalBase: r.total_base, total: r.total, noGrupo: r.no_grupo, grupos, opcoes: r.opcoes ?? {} };
 }
+
+// Leituras pesadas com cache curto (ver lib/cache.ts).
+export const carregarAnalise = emCache("analise.carregarAnalise", carregarAnaliseAoVivo, 120);

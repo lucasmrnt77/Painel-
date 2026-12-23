@@ -1,5 +1,6 @@
 import "server-only";
 import { db } from "./supabase";
+import { emCache } from "./cache";
 
 export const POR_PAGINA = 100;
 
@@ -88,7 +89,43 @@ export function limparBusca(q: string | undefined): string {
   return (q ?? "").replace(/[^\p{L}\p{N}@.+\-_ ]/gu, "").trim().slice(0, 60);
 }
 
-export async function listarResumos(): Promise<Resumo[]> {
+/**
+ * Que tipo de busca é (23/12/2026). Antes a mesma busca procurava o texto no nome/e-mail
+ * E os dígitos dele no telefone: "magacope93@hotmail.com" virava "telefone contém 93" e
+ * trazia 7.011 pessoas. Agora:
+ *   · tem letra ou @  → e-mail/nome (com @, só e-mail)
+ *   · só números      → telefone, comparando só os dígitos ("+54 9 11 3237-9171" acha 5491132379171)
+ */
+export function tipoBusca(q: string | undefined): { tipo: "email" | "texto" | "telefone"; valor: string } | null {
+  const limpo = limparBusca(q);
+  if (!limpo) return null;
+  if (limpo.includes("@")) return { tipo: "email", valor: limpo.toLowerCase().replace(/\s/g, "") };
+  if (/\p{L}/u.test(limpo)) return { tipo: "texto", valor: limpo };
+  const digitos = limpo.replace(/\D/g, "");
+  return digitos ? { tipo: "telefone", valor: digitos } : null;
+}
+
+/**
+ * Em quais lançamentos a busca existe (23/12/2026). Serve para a mensagem de "não encontrado":
+ * se a pessoa não está no lançamento aberto, o painel diz se ela existe em outro ou em nenhum.
+ */
+export async function lancamentosDaBusca(q: string | undefined): Promise<number[]> {
+  const busca = filtroBuscaContato(q);
+  if (!busca) return [];
+  const { data } = await db().from("inscricoes").select("lancamento_id").or(busca).limit(200);
+  return [...new Set(((data ?? []) as { lancamento_id: number }[]).map((r) => Number(r.lancamento_id)))];
+}
+
+/** O filtro `or` do PostgREST para tabelas com nome, e-mail e telefone. */
+export function filtroBuscaContato(q: string | undefined, colTel = "telefone"): string | null {
+  const b = tipoBusca(q);
+  if (!b) return null;
+  if (b.tipo === "email") return `email.ilike.*${b.valor}*`;
+  if (b.tipo === "texto") return `nome.ilike.*${b.valor}*,email.ilike.*${b.valor}*`;
+  return `${colTel}.ilike.*${b.valor}*`;
+}
+
+async function listarResumosAoVivo(): Promise<Resumo[]> {
   const { data, error } = await db().from("v_resumo_lancamentos").select("*").order("criado_em", { ascending: false });
   if (error) falhar("resumos", error);
   return (data ?? []) as Resumo[];
@@ -100,7 +137,7 @@ export type GrupoGratuito = {
 };
 
 /** O "lançamento" especial do grupo gratuito (migração 013). null se ainda não existir. */
-export async function grupoGratuito(): Promise<GrupoGratuito | null> {
+async function grupoGratuitoAoVivo(): Promise<GrupoGratuito | null> {
   const { data, error } = await db()
     .from("lancamentos")
     .select("id, nome, sendflow_ref, monitor_ativo, alerta_minutos_sem_entrada, resumo_minutos, alerta_telefones")
@@ -123,8 +160,8 @@ export async function listarLeads(lancamentoId: number, filtro: { status?: strin
     .order("inscrito_em", { ascending: false })
     .range((pagina - 1) * POR_PAGINA, pagina * POR_PAGINA - 1);
   if (filtro.status) consulta = consulta.eq("status", filtro.status);
-  const q = limparBusca(filtro.q);
-  if (q) consulta = consulta.or(`nome.ilike.*${q}*,email.ilike.*${q}*,telefone.ilike.*${q.replace(/\D/g, "") || q}*`);
+  const busca = filtroBuscaContato(filtro.q);
+  if (busca) consulta = consulta.or(busca);
   const { data, error, count } = await consulta;
   if (error) falhar("leads", error);
   return { linhas: (data ?? []) as Lead[], total: count ?? 0, pagina };
@@ -171,7 +208,7 @@ export async function listarWebhooks(pagina = 1) {
   return { webhooks, eventos, total: count ?? 0, pagina: p, porPagina };
 }
 
-export async function serieDiaria(lancamentoId: number) {
+async function serieDiariaAoVivo(lancamentoId: number) {
   const { data, error } = await db()
     .from("v_serie_diaria")
     .select("dia, inscricoes, entradas, saidas, inscritos_no_grupo")
@@ -222,7 +259,7 @@ export async function ultimosAlertas(lancamentoId: number, limite = 8): Promise<
   return (data ?? []) as Alerta[];
 }
 
-export async function serieHoraria(lancamentoId: number, horas = 24) {
+async function serieHorariaAoVivo(lancamentoId: number, horas = 24) {
   // v_serie_horaria.hora está no horário do Uruguai (UTC-3, sem horário de verão)
   const desde = new Date(Date.now() - horas * 3600_000 - 3 * 3600_000).toISOString();
   const { data, error } = await db()
@@ -271,7 +308,7 @@ export type ResumoPagina = {
   mediana_minutos_ate_entrar: number | null;
 };
 
-export async function resumoPaginas(lancamentoId: number): Promise<ResumoPagina[]> {
+async function resumoPaginasAoVivo(lancamentoId: number): Promise<ResumoPagina[]> {
   const { data, error } = await db()
     .from("v_resumo_paginas")
     .select("*")
@@ -280,3 +317,10 @@ export async function resumoPaginas(lancamentoId: number): Promise<ResumoPagina[
   if (error) falhar("resumo_paginas", error);
   return (data ?? []) as ResumoPagina[];
 }
+
+// Leituras pesadas com cache curto (ver lib/cache.ts).
+export const listarResumos = emCache("dados.listarResumos", listarResumosAoVivo, 30);
+export const grupoGratuito = emCache("dados.grupoGratuito", grupoGratuitoAoVivo, 60);
+export const serieDiaria = emCache("dados.serieDiaria", serieDiariaAoVivo, 60);
+export const serieHoraria = emCache("dados.serieHoraria", serieHorariaAoVivo, 60);
+export const resumoPaginas = emCache("dados.resumoPaginas", resumoPaginasAoVivo, 60);

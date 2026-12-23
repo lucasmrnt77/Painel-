@@ -97,6 +97,28 @@ export function Paginacao({ pagina, total, porPagina, href }: { pagina: number; 
   );
 }
 
+/**
+ * Aviso de busca sem resultado (23/12/2026): diz com clareza que não existe neste lançamento
+ * e, se existir em outro, leva até lá. Sem isso a tabela vazia parecia erro.
+ */
+export function SemResultadoBusca({ termo, outros }: { termo: string; outros: { nome: string; href: string }[] }) {
+  return (
+    <p className="mb-4 rounded-lg border border-amber-500/30 bg-amber-500/5 px-4 py-3 text-sm text-amber-700 dark:text-amber-300">
+      <Tx>Nenhuma inscrição com</Tx> <strong>&quot;{termo}&quot;</strong> <Tx>neste lançamento.</Tx>{" "}
+      {outros.length ? (
+        <>
+          <Tx>Existe em:</Tx>{" "}
+          {outros.map((o, i) => (
+            <span key={o.href}>{i > 0 && ", "}<a className="font-medium underline" href={o.href}>{o.nome}</a></span>
+          ))}
+        </>
+      ) : (
+        <Tx>Esse e-mail ou telefone não existe na base de inscrições.</Tx>
+      )}
+    </p>
+  );
+}
+
 export function Tabela({ cabecalho, children, vazio }: { cabecalho: string[]; children: React.ReactNode; vazio?: boolean }) {
   return (
     <div className="-mx-4 overflow-x-auto">

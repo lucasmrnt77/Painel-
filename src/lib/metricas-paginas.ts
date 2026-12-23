@@ -6,6 +6,7 @@ import { temPeriodo, type Periodo } from "./periodo";
 import { nomePagina, type ContagemTeste } from "./teste-paginas";
 import { ordenarEngajamento, type LinhaEngajamento, type TempoFunil } from "./engajamento";
 import { resumirCusto, type Funil, type ResumoCusto } from "./custo-grupo";
+import { emCache } from "./cache";
 
 const SEM_PERIODO: Periodo = { de: null, ate: null };
 /** Parâmetros das funções *_periodo (migração 035). */
@@ -240,7 +241,7 @@ export async function engajamentoPaginas(lancamentoId: number, periodo: Periodo,
 }
 
 /** Custo por lead no grupo (055): gasto na Meta e leads que entraram no grupo, por dia e funil. */
-export async function custoNoGrupo(lancamentoId: number): Promise<{ erro: string | null; resumo: ResumoCusto | null }> {
+async function custoNoGrupoAoVivo(lancamentoId: number): Promise<{ erro: string | null; resumo: ResumoCusto | null }> {
   const { data, error } = await db().rpc("custo_grupo_dia", { p_lancamento: lancamentoId });
   if (error) return { erro: error.message, resumo: null };
   const linhas = ((data ?? []) as { dia: string; funil: Funil; investimento: unknown; leads: unknown; no_grupo: unknown }[])
@@ -262,3 +263,6 @@ export async function tempoPorFunil(lancamentoId: number, periodo: Periodo): Pro
     })),
   };
 }
+
+// Leituras pesadas com cache curto (ver lib/cache.ts).
+export const custoNoGrupo = emCache("metricas-paginas.custoNoGrupo", custoNoGrupoAoVivo, 120);

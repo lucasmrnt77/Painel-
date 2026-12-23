@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { contexto, param, type Busca as Sp } from "@/lib/contexto";
-import { POR_PAGINA } from "@/lib/dados";
+import { lancamentosDaBusca, POR_PAGINA } from "@/lib/dados";
 import { dataHora, faixaBonita, generoBonito, investimentoBonito, linkWhatsapp, numero } from "@/lib/formato";
-import { Busca, Cartao, Chips, Kpi, Paginacao, Selo, Tabela, montarHref, td } from "@/components/ui";
+import { Busca, Cartao, Chips, Kpi, Paginacao, Selo, SemResultadoBusca, Tabela, montarHref, td } from "@/components/ui";
 import { CabecalhoPagina, SemLancamento } from "@/components/cabecalho";
 import { tradutor } from "@/lib/i18n/servidor";
 import { lerPeriodo, rotuloPeriodo, temPeriodo } from "@/lib/periodo";
@@ -38,6 +38,13 @@ export default async function Inscritos({ searchParams }: { searchParams: Promis
     contarPorSite(atual.lancamento_id, SITES_INSCRITOS.map((s) => s.site), periodo),
     resumoPaginas(atual.lancamento_id, periodo, site),
   ]);
+
+  const semResultado = Boolean(q) && lista.total === 0;
+  const outrosDaBusca = semResultado
+    ? (await lancamentosDaBusca(q)).filter((id) => id !== atual.lancamento_id)
+        .map((id) => resumos.find((r) => r.lancamento_id === id)).filter((r): r is NonNullable<typeof r> => Boolean(r))
+        .map((r) => ({ nome: r.nome, href: montarHref("/inscritos", { l: r.slug, q }) }))
+    : [];
 
   const estado = { l: atual.slug, site, v: landing, pais, de: periodo.de ?? undefined, ate: periodo.ate ?? undefined, q };
   const href = (extra: Record<string, string | number | undefined>) => montarHref("/inscritos", { ...estado, p: undefined, ...extra });
@@ -137,6 +144,7 @@ export default async function Inscritos({ searchParams }: { searchParams: Promis
       </Cartao>
 
       <Cartao titulo={t("Inscrições ({n})", { n: numero(lista.total) })}>
+        {semResultado && <SemResultadoBusca termo={q ?? ""} outros={outrosDaBusca} />}
         <Tabela
           cabecalho={[
             t("Data e hora"), "WhatsApp", t("País"), t("Página"), t("Variação"), t("Origem (planilha)"), t("Gracias"),

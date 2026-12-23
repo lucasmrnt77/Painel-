@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { contexto, param } from "@/lib/contexto";
-import { listarLeads, listarMembros, POR_PAGINA } from "@/lib/dados";
+import { lancamentosDaBusca, listarLeads, listarMembros, POR_PAGINA } from "@/lib/dados";
 import { dataHora, faixaBonita, generoBonito, investimentoBonito, linkWhatsapp, numero, paginaBonita, telefoneBonito } from "@/lib/formato";
-import { Busca, Cartao, Chips, Kpi, Paginacao, Selo, Tabela, montarHref, td } from "@/components/ui";
+import { Busca, Cartao, Chips, Kpi, Paginacao, Selo, SemResultadoBusca, Tabela, montarHref, td } from "@/components/ui";
 import { CabecalhoPagina, SemLancamento } from "@/components/cabecalho";
 import { FormImportar } from "@/components/formularios";
 import { tradutor } from "@/lib/i18n/servidor";
@@ -42,6 +42,14 @@ export default async function InscritosXGrupo({ searchParams }: PageProps<"/insc
     listarLeads(atual.lancamento_id, { status, q, pagina: Number(p ?? 1) }),
     listarMembros(atual.lancamento_id, { filtro, q: mq, pagina: Number(mp ?? 1) }),
   ]);
+
+  // Busca sem resultado: em quais outros lançamentos a pessoa existe (só nesse caso consulta)
+  const semResultado = Boolean(q) && leads.total === 0;
+  const outrosDaBusca = semResultado
+    ? (await lancamentosDaBusca(q)).filter((id) => id !== atual.lancamento_id)
+        .map((id) => resumos.find((r) => r.lancamento_id === id)).filter((r): r is NonNullable<typeof r> => Boolean(r))
+        .map((r) => ({ nome: r.nome, href: montarHref("/inscricoes", { l: r.slug, q }) + "#inscricoes" }))
+    : [];
 
   // Estado completo da página: mexer numa tabela não perde os filtros da outra
   const estado = { l: atual.slug, status, q, p, filtro, mq, mp };
@@ -86,6 +94,7 @@ export default async function InscritosXGrupo({ searchParams }: PageProps<"/insc
           />
           <Busca acao="/inscricoes" valor={q} ocultos={{ l: atual.slug, status, filtro, mq, mp }} placeholder={t("Nome, e-mail ou telefone")} />
         </div>
+        {semResultado && <SemResultadoBusca termo={q ?? ""} outros={outrosDaBusca} />}
         <Tabela
           cabecalho={[
             t("Inscrito em"),

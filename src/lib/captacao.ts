@@ -4,6 +4,7 @@ import { grupoConfigurado, rpcGrupo } from "./grupo";
 import { argsResumoGrupo, lerFiltrosGrupo } from "./grupo-filtros";
 import { dominioLinks } from "./links";
 import type { Funil, Grupo } from "./redirecionador";
+import { emCache } from "./cache";
 
 /**
  * Resumo da captação para a Visão geral: redirecionador, grupo gratuito e links.
@@ -24,7 +25,7 @@ async function seguro<T>(f: () => Promise<T>): Promise<T | null> {
   }
 }
 
-export async function resumoFunis(): Promise<ResumoFunil[] | null> {
+async function resumoFunisAoVivo(): Promise<ResumoFunil[] | null> {
   return seguro(async () => {
     const { data, error } = await db().rpc("redir_resumo");
     if (error) throw error;
@@ -41,7 +42,7 @@ export async function resumoFunis(): Promise<ResumoFunil[] | null> {
   });
 }
 
-export async function resumoGrupoGratuito(): Promise<ResumoGrupoGratuito | null> {
+async function resumoGrupoGratuitoAoVivo(): Promise<ResumoGrupoGratuito | null> {
   if (!grupoConfigurado()) return null;
   return seguro(async () => {
     const r = await rpcGrupo<{ total: number; hoje: number; por_pais: { valor: string; n: number }[] }>(
@@ -51,7 +52,7 @@ export async function resumoGrupoGratuito(): Promise<ResumoGrupoGratuito | null>
   });
 }
 
-export async function resumoLinks(): Promise<ResumoLinks | null> {
+async function resumoLinksAoVivo(): Promise<ResumoLinks | null> {
   return seguro(async () => {
     const { data, error } = await db().rpc("links_resumo");
     if (error) throw error;
@@ -68,3 +69,8 @@ export async function resumoLinks(): Promise<ResumoLinks | null> {
     };
   });
 }
+
+// Leituras pesadas com cache curto (ver lib/cache.ts).
+export const resumoFunis = emCache("captacao.resumoFunis", resumoFunisAoVivo, 60);
+export const resumoGrupoGratuito = emCache("captacao.resumoGrupoGratuito", resumoGrupoGratuitoAoVivo, 60);
+export const resumoLinks = emCache("captacao.resumoLinks", resumoLinksAoVivo, 60);

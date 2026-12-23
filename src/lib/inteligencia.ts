@@ -2,6 +2,7 @@ import "server-only";
 import { db } from "./supabase";
 import { listarResumos, type Resumo } from "./dados";
 import { RESULTADOS } from "./resultados-lancamento";
+import { emCache } from "./cache";
 
 /**
  * Inteligência (18/12/2026): dados do dashboard executivo da Base de leads.
@@ -30,7 +31,7 @@ export type Oportunidade = { titulo: string; problema: string; evidencia: string
 
 const div = (a: number | null | undefined, b: number | null | undefined) => (a != null && b ? a / b : null);
 
-export async function carregarInteligencia() {
+async function carregarInteligenciaAoVivo() {
   const [eds, resumos, ck] = await Promise.all([
     db().from("v_bd_inteligencia_edicao").select("*").order("inicio"),
     listarResumos(),
@@ -156,3 +157,6 @@ export const FALTAM: [string, string][] = [
   ["Pós-venda (acesso, suporte, retenção)", "Data de liberação do acesso, entrada no grupo de alunos, chamados de suporte e uso da plataforma."],
   ["TPP de dez/2026", "As compras do TPP de dezembro ainda não estão na Base de leads."],
 ];
+
+// Leituras pesadas com cache curto (ver lib/cache.ts).
+export const carregarInteligencia = emCache("inteligencia.carregarInteligencia", carregarInteligenciaAoVivo, 300);

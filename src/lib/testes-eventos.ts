@@ -4,6 +4,7 @@ import { db } from "./supabase";
 import { enviarWhatsapp } from "./whatsapp";
 import { testesVaiProWhatsapp } from "./politica-alertas";
 import { modelosAlertas } from "./textos-alertas";
+import { emCache } from "./cache";
 import {
   casosEventos, conferirRegistros, conferirResposta, identidadeTeste, mensagemTestes, MAX_DETALHES, telTeste,
   type Etapa, type Execucao, type Falha, type RegistroEvento, type RespostaServico,
@@ -235,7 +236,7 @@ export type ProblemaTeste = {
  * Problemas para sinalizar em todo o painel: última execução com falha, ou
  * testes que pararam de rodar (mais de 26 h sem resultado). Nunca derruba a página.
  */
-export async function problemasTestes(): Promise<ProblemaTeste[]> {
+async function problemasTestesAoVivo(): Promise<ProblemaTeste[]> {
   try {
     const { data, error } = await db().from("testes_execucoes").select("origem, ok, falhas, total, criado_em, detalhes")
       .order("criado_em", { ascending: false }).limit(20);
@@ -273,3 +274,6 @@ export async function problemasTestes(): Promise<ProblemaTeste[]> {
     return [];
   }
 }
+
+// Leituras pesadas com cache curto (ver lib/cache.ts).
+export const problemasTestes = emCache("testes-eventos.problemasTestes", problemasTestesAoVivo, 120);
